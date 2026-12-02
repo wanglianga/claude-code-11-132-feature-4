@@ -7,6 +7,7 @@ TAGS = [
     {"name": "engine", "description": "条件求值：服务端复核、编译计划重建、性能对照"},
     {"name": "drafts", "description": "草稿：绑定版本、乐观锁保存、隐藏字段暂存"},
     {"name": "submissions", "description": "正式提交：幂等请求号、服务端复核、列表"},
+    {"name": "collab", "description": "多人协办：字段集合授权与投影、命令串行与修订比较、隐藏值清退、审计与所有者提交锁定"},
 ]
 
 
@@ -35,13 +36,15 @@ def install(app):
                     op.setdefault("tags", ["drafts"])
                 elif path.startswith("/api/submissions"):
                     op.setdefault("tags", ["submissions"])
+                elif path.startswith("/api/collab"):
+                    op.setdefault("tags", ["collab"])
                 elif path in ("/api/health", "/api/meta", "/api/accounts", "/api/me"):
                     op.setdefault("tags", ["meta"])
         schema.setdefault("components", {}).setdefault("securitySchemes", {})["LocalUser"] = {
             "type": "apiKey",
             "in": "header",
             "name": "X-User",
-            "description": "本地账号：admin（设计者）/ clerk（填写员）/ reviewer（复核员）",
+            "description": "本地账号：admin（设计者）/ clerk（经办人甲·所有者）/ clerk2（经办人乙·协办）/ reviewer（复核员）",
         }
         for path, ops in schema.get("paths", {}).items():
             if path.startswith("/api/"):

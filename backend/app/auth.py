@@ -3,7 +3,8 @@ from fastapi import Depends, Header, HTTPException
 
 ACCOUNTS = {
     "admin": {"name": "设计者 · 王设", "role": "designer", "password": "admin123"},
-    "clerk": {"name": "填写员 · 李填", "role": "filler", "password": "clerk123"},
+    "clerk": {"name": "经办人甲 · 李填", "role": "filler", "password": "clerk123"},
+    "clerk2": {"name": "经办人乙 · 王协", "role": "filler", "password": "clerk2123"},
     "reviewer": {"name": "复核员 · 赵核", "role": "reviewer", "password": "review123"},
 }
 

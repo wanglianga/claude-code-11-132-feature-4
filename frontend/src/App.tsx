@@ -6,6 +6,7 @@ import { ToastProvider } from "./components/Toast";
 import { HomePage } from "./pages/HomePage";
 import { DesignerPage } from "./pages/DesignerPage";
 import { FillPage } from "./pages/FillPage";
+import { CollabPage } from "./pages/CollabPage";
 import { SubmissionsPage } from "./pages/SubmissionsPage";
 import { LabPage } from "./pages/LabPage";
 
@@ -49,12 +50,14 @@ export default function App() {
     { key: "home", label: "总览", href: "#/", glyph: "◈" },
     { key: "design", label: "设计", href: "#/design", glyph: "✎", hint: "发布版本" },
     { key: "fill", label: "填写", href: "#/fill", glyph: "▤" },
+    { key: "collab", label: "多人协作", href: "#/collab", glyph: "协", hint: "字段分权" },
     { key: "submissions", label: "提交列表", href: "#/submissions", glyph: "☰" },
     { key: "lab", label: "验证实验室", href: "#/lab", glyph: "⚗" },
   ];
 
   const activeKey =
-    route.page === "design" || route.page === "fill" || route.page === "submissions" || route.page === "lab"
+    route.page === "design" || route.page === "fill" || route.page === "collab" ||
+    route.page === "submissions" || route.page === "lab"
       ? route.page
       : "home";
 
@@ -107,6 +110,7 @@ export default function App() {
                 {activeKey === "home" && "总览"}
                 {activeKey === "design" && "设计登记表"}
                 {activeKey === "fill" && "填写登记表"}
+                {activeKey === "collab" && "多人协作填写"}
                 {activeKey === "submissions" && "提交列表"}
                 {activeKey === "lab" && "验证实验室"}
               </strong>
@@ -123,6 +127,8 @@ export default function App() {
               <FillPage formId={route.param} />
             ) : route.page === "fill" ? (
               <FillLanding />
+            ) : route.page === "collab" ? (
+              <CollabPage param={route.param} />
             ) : route.page === "submissions" ? (
               <SubmissionsPage />
             ) : route.page === "lab" ? (

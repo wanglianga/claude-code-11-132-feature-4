@@ -117,3 +117,128 @@ export interface Account {
   role: string;
   password: string;
 }
+
+// ---------------------------------------------------------------- collab
+
+export type CollabAccessKind = "owner" | "granted" | "reviewer" | "none";
+
+export interface CollabReasonUpstream {
+  fieldId: string;
+  label: string;
+  value?: unknown;
+  valueText: string;
+  visible: boolean;
+}
+
+export interface CollabHiddenReason {
+  text: string;
+  upstream: CollabReasonUpstream[];
+}
+
+export interface CollabFieldState {
+  visible: boolean;
+  editable: boolean;
+  reason?: CollabHiddenReason;
+}
+
+export interface CollabMyAccess {
+  username: string;
+  kind: CollabAccessKind;
+  /** null means "all fields" (owner / reviewer view). */
+  editFields: string[] | null;
+  viewFields: string[] | null;
+}
+
+export interface CollabSnapshot {
+  id: string;
+  formId: string;
+  versionId: string;
+  versionRevision: number;
+  owner: string;
+  revision: number;
+  status: "open" | "submitted" | string;
+  submissionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  definition: Definition;
+  visible: string[];
+  projection: { answers: Record<string, string | boolean | null> };
+  fieldStates: Record<string, CollabFieldState>;
+  myAccess: CollabMyAccess;
+}
+
+export interface CollabEviction {
+  fieldId: string;
+  reason: CollabHiddenReason;
+}
+
+export interface CollabDeltaItem {
+  fieldId: string;
+  kind: "set" | "cleared" | "evicted" | string;
+  from: unknown;
+  to: unknown;
+}
+
+export interface CollabCommandBody {
+  requestNo: string;
+  baseRevision: number;
+  seenRevision: number;
+  changes: Record<string, unknown>;
+}
+
+export interface CollabCommandResult {
+  requestNo: string;
+  replay: boolean;
+  status: "accepted";
+  revision: number;
+  baseRevision: number;
+  applied: Record<string, unknown>;
+  evicted: CollabEviction[];
+  delta: CollabDeltaItem[];
+  snapshot: CollabSnapshot;
+}
+
+export interface CollabEvent {
+  seq: number;
+  revision: number | null;
+  actor: string;
+  actorName: string;
+  type: "create" | "command_accepted" | "command_rejected" | "evict" | "grant_change" | "submit" | "submit_rejected" | string;
+  fieldIds: string[];
+  detail: Record<string, any>;
+  createdAt: string;
+}
+
+export interface CollabGrant {
+  username: string;
+  displayName: string;
+  role: string;
+  editFields: string[];
+  viewFields: string[];
+  updatedAt: string;
+}
+
+export interface CollabDraftSummary {
+  id: string;
+  formId: string;
+  formName: string;
+  versionId: string;
+  owner: string;
+  revision: number;
+  status: string;
+  submissionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  myAccess: CollabMyAccess;
+}
+
+export interface CollabSubmitResult {
+  submissionId: string;
+  idempotentReplay: boolean;
+  revision: number;
+  effective: Record<string, string | boolean | null>;
+  versionId: string;
+  versionRevision: number;
+  engineUsed?: string;
+  ignoredHidden?: string[];
+}

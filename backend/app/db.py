@@ -89,6 +89,79 @@ CREATE TABLE IF NOT EXISTS bench_run (
     per_fill_ms  numeric NOT NULL,
     created_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- ----------------------------------------------------------------- collab
+-- Multi-user joint filling: one collab draft binds one immutable version.
+-- The shared `answers` map is the AUTHORITATIVE effective answer store:
+-- every committed command re-runs condition propagation and evicts values
+-- of fields that became hidden (hidden values are never kept in shared state).
+CREATE TABLE IF NOT EXISTS collab_draft (
+    id              uuid PRIMARY KEY,
+    form_id         uuid NOT NULL REFERENCES form_definition(id) ON DELETE CASCADE,
+    version_id      uuid NOT NULL REFERENCES form_version(id) ON DELETE CASCADE,
+    owner           text NOT NULL,
+    answers         jsonb NOT NULL DEFAULT '{}'::jsonb,
+    revision        integer NOT NULL DEFAULT 0,
+    status          text NOT NULL DEFAULT 'open',
+    submission_id   uuid,
+    created_at      timestamptz NOT NULL DEFAULT now(),
+    updated_at      timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT collab_status_chk CHECK (status IN ('open','submitted')),
+    CONSTRAINT collab_rev_chk CHECK (revision >= 0)
+);
+
+-- Field-set grants: edit_fields imply view; view_fields are read-only scope.
+-- A row absent for a user means they have no access at all.
+CREATE TABLE IF NOT EXISTS collab_grant (
+    draft_id    uuid NOT NULL REFERENCES collab_draft(id) ON DELETE CASCADE,
+    username    text NOT NULL,
+    edit_fields jsonb NOT NULL DEFAULT '[]'::jsonb,
+    view_fields jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (draft_id, username)
+);
+
+-- One row per command attempt, keyed by (draft, actor, request_no):
+-- duplicate requests replay the stored outcome and are never applied twice.
+CREATE TABLE IF NOT EXISTS collab_command (
+    id             uuid PRIMARY KEY,
+    draft_id       uuid NOT NULL REFERENCES collab_draft(id) ON DELETE CASCADE,
+    actor          text NOT NULL,
+    request_no     text NOT NULL,
+    base_revision  integer NOT NULL,
+    seen_revision  integer NOT NULL DEFAULT 0,
+    changes        jsonb NOT NULL DEFAULT '{}'::jsonb,
+    fingerprint    text NOT NULL,
+    status         text NOT NULL,
+    http_status     integer,
+    error_code     text,
+    outcome        jsonb NOT NULL DEFAULT '{}'::jsonb,
+    revision_after integer,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT collab_cmd_status_chk CHECK (status IN ('accepted','rejected')),
+    UNIQUE (draft_id, actor, request_no)
+);
+
+CREATE INDEX IF NOT EXISTS collab_command_draft_idx ON collab_command(draft_id, created_at);
+
+-- Append-only audit timeline: accepted commands, semantic rejections,
+-- derived hidden evictions, grant changes and the owner submit.
+CREATE TABLE IF NOT EXISTS collab_event (
+    seq        BIGSERIAL PRIMARY KEY,
+    draft_id   uuid NOT NULL REFERENCES collab_draft(id) ON DELETE CASCADE,
+    revision   integer,
+    actor      text NOT NULL,
+    type       text NOT NULL,
+    field_ids  jsonb NOT NULL DEFAULT '[]'::jsonb,
+    detail     jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS collab_event_draft_seq_idx ON collab_event(draft_id, seq);
+
+ALTER TABLE submission ADD COLUMN IF NOT EXISTS collab_draft_id uuid;
+CREATE INDEX IF NOT EXISTS submission_collab_idx ON submission(collab_draft_id);
 """
 
 _pool: ConnectionPool | None = None

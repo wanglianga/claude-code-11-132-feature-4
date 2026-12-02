@@ -20,19 +20,6 @@ os.environ.setdefault("FORMS_SCHEMA", "forms_test")
 
 
 @pytest.fixture(scope="session")
-def client():
-    appdb.close_pool()
-    # Fresh isolated schema for each test session.
-    import psycopg
-
-    with psycopg.connect(appdb.DATABASE_URL, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute(f"DROP SCHEMA IF EXISTS {appdb.FORMS_SCHEMA} CASCADE")
-    with TestClient(appmain.app) as c:
-        yield c
-
-
-@pytest.fixture(scope="session")
 def house_version(client):
     detail = client.get(f"/api/forms/{HOUSEHOLD_FORM_ID}").json()
     return detail["versions"][0]["id"]

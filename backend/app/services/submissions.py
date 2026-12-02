@@ -210,8 +210,9 @@ def get_submission(submission_id):
     with get_pool().connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, form_id, version_id, version_revision, draft_id, draft_revision, request_no, payload_hash, "
-                "answers, effective, engine_used, created_by, created_at FROM submission WHERE id=%s",
+                "SELECT id, form_id, version_id, version_revision, draft_id, collab_draft_id, draft_revision, "
+                "request_no, payload_hash, answers, effective, engine_used, created_by, created_at "
+                "FROM submission WHERE id=%s",
                 (submission_id,),
             )
             row = _one(cur)
@@ -221,6 +222,7 @@ def get_submission(submission_id):
     row["formId"] = str(row["form_id"])
     row["versionId"] = str(row["version_id"])
     row["draftId"] = str(row["draft_id"]) if row["draft_id"] else None
+    row["collabDraftId"] = str(row["collab_draft_id"]) if row.get("collab_draft_id") else None
     row["createdAt"] = str(row["created_at"])
     version = forms_svc.get_version_raw(row["versionId"])
     from .drafts import _answers_to_input

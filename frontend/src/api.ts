@@ -42,7 +42,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  meta: () => request<{ agency: string; noticeNo: string; engine: string; sampleFormId: string }>("/meta"),
+  meta: () =>
+    request<{ agency: string; noticeNo: string; engine: string; sampleFormId: string; collabFormId: string }>("/meta"),
   accounts: () => request<{ accounts: import("./types").Account[] }>("/accounts"),
   me: () => request<{ username: string; displayName: string; role: string }>("/me"),
   forms: () => request<{ forms: import("./types").FormSummary[] }>("/forms"),
@@ -104,4 +105,58 @@ export const api = {
     request<{ runs: { id: string; mode: string; fills: number; branches: number; totalMs: number; perFillMs: number; createdAt: string }[] }>(
       "/bench",
     ),
+  collab: {
+    createDraft: (
+      body: { versionId: string; initialAnswers?: Record<string, unknown> },
+      asUser?: string,
+    ) =>
+      request<import("./types").CollabSnapshot>("/collab/drafts", {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: asUser ? { "X-User": asUser } : undefined,
+      }),
+    listDrafts: (asUser?: string) =>
+      request<{ drafts: import("./types").CollabDraftSummary[] }>("/collab/drafts", {
+        headers: asUser ? { "X-User": asUser } : undefined,
+      }),
+    snapshot: (id: string, asUser?: string) =>
+      request<import("./types").CollabSnapshot>(`/collab/drafts/${id}`, {
+        headers: asUser ? { "X-User": asUser } : undefined,
+      }),
+    command: (id: string, body: import("./types").CollabCommandBody, asUser?: string) =>
+      request<import("./types").CollabCommandResult>(`/collab/drafts/${id}/commands`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: asUser ? { "X-User": asUser } : undefined,
+      }),
+    events: (id: string, afterSeq = 0, limit = 200, asUser?: string) =>
+      request<{ events: import("./types").CollabEvent[]; nextSeq: number; hasMore: boolean }>(
+        `/collab/drafts/${id}/events?afterSeq=${afterSeq}&limit=${limit}`,
+        { headers: asUser ? { "X-User": asUser } : undefined },
+      ),
+    grants: (id: string, asUser?: string) =>
+      request<{ owner: string; grants: import("./types").CollabGrant[] }>(`/collab/drafts/${id}/grants`, {
+        headers: asUser ? { "X-User": asUser } : undefined,
+      }),
+    putGrant: (
+      id: string,
+      username: string,
+      body: { editFields: string[]; viewFields: string[] },
+      asUser?: string,
+    ) =>
+      request<{ grants: import("./types").CollabGrant[]; revision: number }>(
+        `/collab/drafts/${id}/grants/${encodeURIComponent(username)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify(body),
+          headers: asUser ? { "X-User": asUser } : undefined,
+        },
+      ),
+    submit: (id: string, body: { requestNo: string; expectedRevision: number }, asUser?: string) =>
+      request<import("./types").CollabSubmitResult>(`/collab/drafts/${id}/submit`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        headers: asUser ? { "X-User": asUser } : undefined,
+      }),
+  },
 };

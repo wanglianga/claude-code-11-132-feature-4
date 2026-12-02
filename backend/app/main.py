@@ -18,6 +18,7 @@ from .services import forms as forms_svc
 from .services import drafts as drafts_svc
 from .services import submissions as subs_svc
 from .services import bench as bench_svc
+from .services import collab as collab_svc
 from .spa import mount_spa
 from . import openapi as openapi_doc
 
@@ -28,6 +29,7 @@ ENGINE_LABEL = "interpreted+compiled-verified"
 async def lifespan(app: FastAPI):
     db.get_pool()
     forms_svc.bootstrap_sample()
+    collab_svc.bootstrap_collab_sample()
     yield
     db.close_pool()
 
@@ -86,6 +88,28 @@ class BenchBody(BaseModel):
     fills: int = Field(default=2000, ge=10, le=20000)
 
 
+class CollabCreateBody(BaseModel):
+    versionId: str
+    initialAnswers: dict[str, Any] = Field(default_factory=dict)
+
+
+class CollabCommandBody(BaseModel):
+    requestNo: str = Field(min_length=1, max_length=128)
+    baseRevision: int = Field(ge=0)
+    seenRevision: int = Field(default=0, ge=0)
+    changes: dict[str, Any] = Field(default_factory=dict)
+
+
+class CollabGrantBody(BaseModel):
+    editFields: list[str] = Field(default_factory=list)
+    viewFields: list[str] = Field(default_factory=list)
+
+
+class CollabSubmitBody(BaseModel):
+    requestNo: str = Field(min_length=1, max_length=64)
+    expectedRevision: int = Field(ge=0)
+
+
 @app.get("/api/health")
 def health():
     with db.get_pool().connection() as conn:
@@ -116,6 +140,7 @@ def meta():
         "noticeNo": "XJ-2026-0001",
         "engine": ENGINE_LABEL,
         "sampleFormId": str(HOUSEHOLD_FORM_ID),
+        "collabFormId": str(collab_svc.COLLAB_FORM_ID),
     }
 
 
@@ -237,6 +262,54 @@ def list_submissions(form_id: str | None = Query(default=None), user=Depends(aut
 @app.get("/api/submissions/{submission_id}")
 def get_submission(submission_id: str, user=Depends(auth.current_user)):
     return subs_svc.get_submission(submission_id)
+
+
+# --------------------------------------------------------------------- collab
+
+
+@app.post("/api/collab/drafts", status_code=201)
+def create_collab_draft(body: CollabCreateBody, user=Depends(auth.current_user)):
+    return collab_svc.create_collab_draft(body.versionId, body.initialAnswers, user["username"])
+
+
+@app.get("/api/collab/drafts")
+def list_collab_drafts(user=Depends(auth.current_user)):
+    return collab_svc.list_collab_drafts(user["username"], user["role"])
+
+
+@app.get("/api/collab/drafts/{draft_id}")
+def get_collab_draft(draft_id: str, user=Depends(auth.current_user)):
+    return collab_svc.get_snapshot(draft_id, user)
+
+
+@app.post("/api/collab/drafts/{draft_id}/commands")
+def post_collab_command(draft_id: str, body: CollabCommandBody, user=Depends(auth.current_user)):
+    return collab_svc.post_command(draft_id, body, user)
+
+
+@app.get("/api/collab/drafts/{draft_id}/events")
+def list_collab_events(
+    draft_id: str,
+    afterSeq: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=300),
+    user=Depends(auth.current_user),
+):
+    return collab_svc.list_events(draft_id, user, after_seq=afterSeq, limit=limit)
+
+
+@app.get("/api/collab/drafts/{draft_id}/grants")
+def get_collab_grants(draft_id: str, user=Depends(auth.current_user)):
+    return collab_svc.list_grants(draft_id, user)
+
+
+@app.put("/api/collab/drafts/{draft_id}/grants/{username}")
+def put_collab_grant(draft_id: str, username: str, body: CollabGrantBody, user=Depends(auth.current_user)):
+    return collab_svc.upsert_grant(draft_id, username, body.editFields, body.viewFields, user)
+
+
+@app.post("/api/collab/drafts/{draft_id}/submit")
+def submit_collab_draft(draft_id: str, body: CollabSubmitBody, user=Depends(auth.current_user)):
+    return collab_svc.submit_collab(draft_id, body.requestNo, body.expectedRevision, user)
 
 
 # ------------------------------------------------------------------- bench
